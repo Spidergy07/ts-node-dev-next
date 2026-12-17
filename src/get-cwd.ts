@@ -12,7 +12,7 @@ export const getCwd = (
   if (scriptMode) {
     if (!scriptPath) {
       console.error(
-        'Script mode must be used with a script name, e.g. `ts-node-dev -s <script.ts>`'
+        'Script mode must be used with a script name, e.g. `ts-node-dev-next -s <script.ts>`'
       )
       process.exit()
     }

@@ -1,5 +1,5 @@
 import { fork, ChildProcess } from 'child_process'
-import chokidar from 'chokidar'
+import chokidar, { FSWatcher } from 'chokidar'
 import fs from 'fs'
 import readline from 'readline'
 
@@ -14,8 +14,7 @@ import { makeNotify } from './notify'
 import { makeLog } from './log'
 
 const version = require('../package.json').version
-const tsNodeVersion = require('ts-node').VERSION
-const tsVersion = require('typescript').version
+const tsNodeVersion = require('ts-node-next').VERSION
 
 export const runDev = (
   script: string,
@@ -52,22 +51,19 @@ export const runDev = (
   // Run ./dedupe.js as preload script
   if (cfg.dedupe) process.env.NODE_DEV_PRELOAD = __dirname + '/dedupe'
 
-  function initWatcher() {
-    const watcher = chokidar.watch([], {
-      usePolling: opts.poll,
-      interval: parseInt(opts.interval) || undefined,
-    })
-    watcher.on('change', restart)
+  // chokidar 4 rejects an explicit `interval: undefined`, so only pass the
+  // options that were given.
+  function watchOptions() {
+    const interval = parseInt(opts.interval)
+    return {
+      usePolling: !!opts.poll,
+      ...(interval ? { interval } : {}),
+    }
+  }
 
-    watcher.on('fallback', function (limit) {
-      log.warn(
-        'node-dev ran out of file handles after watching %s files.',
-        limit
-      )
-      log.warn('Falling back to polling which uses more CPU.')
-      log.info('Run ulimit -n 10000 to increase the file descriptor limit.')
-      if (cfg.deps) log.info('... or add `--no-deps` to use less file handles.')
-    })
+  function initWatcher() {
+    const watcher = chokidar.watch([], watchOptions())
+    watcher.on('change', (file: string) => restart(file))
     return watcher
   }
   let watcher = initWatcher()
@@ -88,20 +84,11 @@ export const runDev = (
     })
   }
 
-  log.info(
-    'ts-node-dev ver. ' +
-      version +
-      ' (using ts-node ver. ' +
-      tsNodeVersion +
-      ', typescript ver. ' +
-      tsVersion +
-      ')'
-  )
 
   /**
    * Run the wrapped script.
    */
-  let compileReqWatcher: chokidar.FSWatcher
+  let compileReqWatcher: FSWatcher
   function start() {
     if (cfg.clear) process.stdout.write('\u001bc')
 
@@ -126,10 +113,7 @@ export const runDev = (
       compileReqWatcher.close()
     }
 
-    compileReqWatcher = chokidar.watch([], {
-      usePolling: opts.poll,
-      interval: parseInt(opts.interval) || undefined,
-    })
+    compileReqWatcher = chokidar.watch([], watchOptions())
 
     let currentCompilePath: string
 
@@ -274,6 +258,16 @@ export const runDev = (
   })
 
   compiler.init()
+
+  log.info(
+    'ts-node-dev-next ver. ' +
+      version +
+      ' (using ts-node-next ver. ' +
+      tsNodeVersion +
+      ', ' +
+      compiler.describeTypeScript() +
+      ')'
+  )
 
   start()
 }

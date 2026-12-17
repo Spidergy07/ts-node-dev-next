@@ -1,3 +1,16 @@
+# ts-node-dev-next changelog
+
+## 2.1.0 (unreleased)
+
+First release of the fork, based on ts-node-dev 2.0.0.
+
+- use ts-node-next instead of ts-node, so TypeScript 7 works (TypeStrong/ts-node#2174)
+- startup line reports the project's TypeScript version and the API used to compile
+- fix: `--compile-timeout` was never applied to the child process
+- require node 20+; replace rimraf and mkdirp with node:fs
+- new command names `ts-node-dev-next` and `tsnd-next`
+- tests run on node:test; e2e test against the packed tarball for TypeScript 5, 6 and 7
+
 # ts-node-dev changelog
 
 ## 1.1.3 (2021-02-25)

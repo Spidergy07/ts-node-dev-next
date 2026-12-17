@@ -175,9 +175,9 @@ unknown.forEach(function (arg) {
 
 if (!script) {
   // eslint-disable-next-line no-console
-  console.log('ts-node-dev: no script to run provided')
+  console.log('ts-node-dev-next: no script to run provided')
   // eslint-disable-next-line no-console
-  console.log('Usage: ts-node-dev [options] script [arguments]\n')
+  console.log('Usage: ts-node-dev-next [options] script [arguments]\n')
   process.exit(1)
 }
 

@@ -1,10 +1,8 @@
-import * as tsNode from 'ts-node'
+import * as tsNode from 'ts-node-next'
 
 import fs from 'fs'
 import path from 'path'
 import os from 'os'
-import mkdirp from 'mkdirp'
-import rimraf from 'rimraf'
 import { resolveSync } from 'tsconfig'
 import { Options } from './bin'
 import { getCompiledPath } from './get-compiled-path'
@@ -55,6 +53,7 @@ export const makeCompiler = (
     resolveSync(cwd, typeof project === 'string' ? project : undefined) || ''
 
   const compiledPathsHash: Record<string, true> = {}
+  let service: tsNode.Service | undefined
 
   const tmpDir = options['cache-directory']
     ? path.resolve(options['cache-directory'])
@@ -77,10 +76,14 @@ export const makeCompiler = (
       return ignoreVal
     }
 
-    const varDecl = (name: string, value: string) => `var ${name} = '${value}'`
+    // lib/child-require-hook.js is a template: these exact declarations are
+    // replaced with real values before it is written for the child process.
+    const varDecl = (name: string, value: string) => `const ${name} = '${value}'`
 
     const replacements: string[][] = [
-      compileTimeout ? ['10000', compileTimeout.toString()] : null,
+      compileTimeout
+        ? ['const timeThreshold = 0', 'const timeThreshold = ' + compileTimeout]
+        : null,
       allowJs ? ['allowJs = false', 'allowJs = true'] : null,
       options['prefer-ts-exts']
         ? ['preferTs = false', 'preferTs = true']
@@ -89,8 +92,8 @@ export const makeCompiler = (
       options['exit-child'] ? ['exitChild = false', 'exitChild = true'] : null,
       options['ignore'] !== undefined
         ? [
-            'var ignore = [/node_modules/]',
-            'var ignore = ' + getIgnoreVal(options['ignore']),
+            'const ignore = [/node_modules/]',
+            'const ignore = ' + getIgnoreVal(options['ignore']),
           ]
         : null,
       [
@@ -135,7 +138,7 @@ export const makeCompiler = (
     registerTsNode()
 
     /* clean up compiled on each new init*/
-    rimraf.sync(getCompiledDir())
+    fs.rmSync(getCompiledDir(), { recursive: true, force: true })
     createCompiledDir()
 
     // check if `allowJs` compiler option enable
@@ -154,7 +157,7 @@ export const makeCompiler = (
   const createCompiledDir = () => {
     const compiledDir = getCompiledDir()
     if (!fs.existsSync(compiledDir)) {
-      mkdirp.sync(getCompiledDir())
+      fs.mkdirSync(getCompiledDir(), { recursive: true })
     }
   }
   const getCompiledDir = () => {
@@ -195,7 +198,7 @@ export const makeCompiler = (
       ? path.resolve(cwd, options._[0])
       : undefined
 
-    tsNode.register({
+    service = tsNode.register({
       // --dir does not work (it gives a boolean only) so we only check for script-mode
       dir: getCwd(options['dir'], options['script-mode'], scriptPath),
       scope: options['scope'],
@@ -220,9 +223,30 @@ export const makeCompiler = (
     })
   }
 
+  // Describes the TypeScript that ts-node-next actually compiles with. When the
+  // project has TypeScript 7 (no JavaScript API), ts-node-next falls back to
+  // the TypeScript 6 API and we say so in the startup line.
+  const describeTypeScript = () => {
+    if (!service) return 'typescript ver. unknown'
+    const fallback = (service as any).compilerFallback as
+      | { rejectedVersion?: string; fallbackVersion: string }
+      | undefined
+    if (fallback) {
+      return (
+        'typescript ver. ' +
+        (fallback.rejectedVersion || 'none') +
+        ', compiling with the TypeScript ' +
+        service.ts.version +
+        ' API'
+      )
+    }
+    return 'typescript ver. ' + service.ts.version
+  }
+
   const compiler = {
     tsConfigPath,
     init,
+    describeTypeScript,
     getCompileReqFilePath,
     getChildHookPath,
     writeReadyFile,

@@ -1,7 +1,9 @@
 {
   "compilerOptions": {
-    "target": "es5",
-    "lib": ["es2017"],
+    "target": "es2020",
+    "lib": [
+      "es2020"
+    ],
     "module": "commonjs",
     "declaration": false,
     "skipLibCheck": true,
@@ -10,6 +12,9 @@
     "noEmit": true,
     "resolveJsonModule": true,
     "esModuleInterop": true,
-    "newLine": "LF"
+    "newLine": "LF",
+    "types": [
+      "node"
+    ]
   }
 }

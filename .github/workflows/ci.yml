@@ -1,0 +1,45 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    name: node ${{ matrix.node }}, typescript ${{ matrix.typescript }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [20, 22, 24, 26]
+        typescript: ['5', '6', '7.0.2']
+    env:
+      TS_NODE_NEXT_TARBALL: ${{ github.workspace }}/ts-node-next.tgz
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      # ts-node-next is built from source so this repo can be tested before
+      # (and independently of) a ts-node-next release on npm.
+      - uses: actions/checkout@v4
+        with:
+          repository: Spidergy07/ts-node-next
+          path: .ts-node-next
+      - name: Build and pack ts-node-next
+        working-directory: .ts-node-next
+        run: |
+          npm ci
+          npm run build
+          mkdir -p ../.packed
+          npm pack --ignore-scripts --pack-destination ../.packed
+          mv ../.packed/ts-node-next-*.tgz "$TS_NODE_NEXT_TARBALL"
+      - run: npm install --no-save "$TS_NODE_NEXT_TARBALL"
+      - run: npm run build
+      - run: npm run typecheck
+      # the upstream suite runs against the TypeScript installed in this repo
+      - run: npm install --no-save "$TS_NODE_NEXT_TARBALL" "typescript@${{ matrix.typescript }}"
+      - run: npm run test:unit
+      - run: npm run test:e2e
+        env:
+          TS_VERSIONS: ${{ matrix.typescript }}
