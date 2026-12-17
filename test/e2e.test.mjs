@@ -54,7 +54,7 @@ import { message } from './message'
 const server = http.createServer((_req, res) => {
   res.end(message())
 })
-server.listen(0, () => {
+server.listen(0, '127.0.0.1', () => {
   const address = server.address()
   const port = typeof address === 'object' && address ? address.port : 0
   console.log('listening on ' + port)
