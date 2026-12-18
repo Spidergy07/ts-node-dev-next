@@ -212,6 +212,15 @@ describe('ts-node-dev-next', () => {
     })
   })
 
+  it('should see each line when two lines arrive in one write', async () => {
+    writeFile('one-write.ts', "process.stdout.write('FIRST LINE\\nSECOND LINE\\n')\n")
+    const ps = spawnTsNodeDev('one-write.ts')
+    await ps.waitForLine(/FIRST LINE/)
+    await ps.waitForLine(/SECOND LINE/)
+    await ps.exit()
+    removeFile('one-write.ts')
+  })
+
   describe('--prefer-ts-exts flag', () => {
     it('should require existing JS modules by default', async () => {
       const ps = spawnTsNodeDev([`--respawn`, `prefer/prefer`].join(' '))
