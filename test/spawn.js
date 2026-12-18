@@ -16,9 +16,6 @@ const killAll = () => {
 
 const outputTurnedOn = process.env.TSND_TEST_OUTPUT === '1'
 
-const testPattern = (pattern, str) =>
-  typeof pattern === 'string' ? str.indexOf(pattern) >= 0 : pattern.test(str)
-
 // `cmd` is split on spaces like upstream did; pass an array when an argument
 // contains a space (for example a path under a folder with a space in it).
 const spawnTsNodeDev = (cmd, options = {}) => {
@@ -41,14 +38,34 @@ const spawnTsNodeDev = (cmd, options = {}) => {
     out += data.toString()
   })
 
+  // Lines after a match in the same chunk stay visible to the next wait,
+  // until the next chunk arrives.
+  const rest = new Map()
+  for (const stream of [ps.stdout, ps.stderr]) {
+    stream.on('data', () => rest.delete(stream))
+  }
+
+  const matchEnd = (pattern, text) => {
+    if (typeof pattern === 'string') {
+      const i = text.indexOf(pattern)
+      return i < 0 ? -1 : i + pattern.length
+    }
+    const m = new RegExp(pattern.source, pattern.flags.replace('g', '')).exec(text)
+    return m ? m.index + m[0].length : -1
+  }
+
   const waitOn = (stream, pattern) =>
     new Promise((resolve) => {
+      const tryText = (text) => {
+        const end = matchEnd(pattern, text)
+        if (end < 0) return false
+        rest.set(stream, text.slice(end))
+        resolve(text)
+        return true
+      }
+      if (tryText(rest.get(stream) || '')) return
       const listener = (data) => {
-        const line = data.toString()
-        if (testPattern(pattern, line)) {
-          stream.removeListener('data', listener)
-          resolve(line)
-        }
+        if (tryText(data.toString())) stream.removeListener('data', listener)
       }
       stream.on('data', listener)
     })
